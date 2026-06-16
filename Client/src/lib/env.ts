@@ -8,7 +8,7 @@ import Constants from 'expo-constants';
 export const API_URL: string =
   process.env.EXPO_PUBLIC_API_URL ??
   (Constants.expoConfig?.extra?.apiUrl as string | undefined) ??
-  'http://localhost:4000';
+  'https://pulse-mzjt.onrender.com';
 
 /** Socket.IO uses the same origin as the REST API. */
 export const SOCKET_URL = API_URL;

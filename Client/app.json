@@ -7,6 +7,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "icon": "https://www.creativefabrica.com/wp-content/uploads/2021/06/16/Pulse-icon-illustration-template-design-Graphics-13455662-1.jpg",
     "android": {
       "package": "co.quippy.pulse",
       "softwareKeyboardLayoutMode": "resize"
@@ -23,7 +24,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "http://localhost:4000"
+      "apiUrl": "https://pulse-mzjt.onrender.com"
     }
   }
 }
