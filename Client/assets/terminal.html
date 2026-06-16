@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <!--
+      xterm.js loaded from CDN for the Phase 1 POC. To work fully offline,
+      vendor xterm.js + xterm-addon-fit into this file (inline the <script>/<style>)
+      and ship as a local asset. See architecture.md §8.1.
+    -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #0a0a0a; }
+      #term { height: 100%; width: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="term"></div>
+    <script>
+      (function () {
+        var RN = window.ReactNativeWebView;
+        function send(msg) { if (RN) RN.postMessage(JSON.stringify(msg)); }
+
+        var term = new window.Terminal({
+          cursorBlink: true,
+          fontSize: 13,
+          theme: { background: '#0a0a0a', foreground: '#ededed', cursor: '#5e6ad2' },
+        });
+        var fit = new window.FitAddon.FitAddon();
+        term.loadAddon(fit);
+        term.open(document.getElementById('term'));
+
+        function doFit() {
+          try {
+            fit.fit();
+            send({ type: 'resize', cols: term.cols, rows: term.rows });
+          } catch (e) {}
+        }
+
+        // expose for RN -> WebView injection
+        window.__term = term;
+        window.__write = function (data) { term.write(data); };
+        window.__fit = doFit;
+
+        // WebView -> RN: user keystrokes
+        term.onData(function (data) { send({ type: 'input', data: data }); });
+
+        window.addEventListener('resize', doFit);
+        setTimeout(function () { doFit(); send({ type: 'ready' }); }, 150);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Server {
+  id                Int          @id @default(autoincrement())
+  name              String
+  host              String
+  port              Int          @default(22)
+  username          String
+  encryptedPassword String
+  environment       Environment  @default(PRODUCTION)
+  status            ServerStatus @default(UNKNOWN)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  commands CommandTemplate[]
+  metrics  ServerMetric[]
+  history  CommandHistory[]
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String   // SERVER_CREATE | SERVER_UPDATE | SERVER_DELETE | COMMAND_RUN | DEPLOY_START
+  target    String?  // e.g. "server:1"
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model CommandHistory {
+  id        Int      @id @default(autoincrement())
+  serverId  Int?
+  server    Server?  @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  command   String
+  exitCode  Int?
+  stdout    String?
+  stderr    String?
+  source    String   // exec | template | deploy
+  createdAt DateTime @default(now())
+
+  @@index([serverId, createdAt])
+}
+
+model CommandTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  command   String
+  category  String
+  serverId  Int?
+  server    Server?  @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
+
+model ServerMetric {
+  id         Int      @id @default(autoincrement())
+  serverId   Int
+  server     Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  cpu        Float
+  ramUsed    Float
+  ramTotal   Float
+  diskUsed   Float
+  diskTotal  Float
+  uptime     String
+  recordedAt DateTime @default(now())
+}
+
+enum Environment {
+  PRODUCTION
+  STAGING
+  DEVELOPMENT
+}
+
+enum ServerStatus {
+  ONLINE
+  OFFLINE
+  UNKNOWN
+}
