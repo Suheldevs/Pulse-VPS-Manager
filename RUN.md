@@ -48,12 +48,23 @@ Open `.env` and set:
 ```
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/pulse?schema=public"
 ENCRYPTION_KEY="<paste the 64-char hex string from above>"
-GEMINI_API_KEY="<optional - leave as-is for now>"
+JWT_SECRET="<any random string, 16+ chars>"
+GEMINI_API_KEY="<optional - enables AI chat/analyze + RAG embeddings>"
+FIREBASE_SERVICE_ACCOUNT="<optional - paste service-account JSON for push notifications>"
 PORT=4000
 NODE_ENV=development
 SOCKET_CORS_ORIGIN=*
 ```
-> ⚠️ `ENCRYPTION_KEY` must be exactly 64 hex characters or the server refuses to start.
+> ⚠️ `ENCRYPTION_KEY` must be exactly 64 hex characters and `JWT_SECRET` must be set
+> (≥16 chars), or the server refuses to start. `GEMINI_API_KEY` / `FIREBASE_SERVICE_ACCOUNT`
+> are optional — those features no-op when absent.
+>
+> The migration enables the `vector` (pgvector) extension for AI RAG. Local Postgres needs
+> pgvector available (the `postgres:16` Docker image / Render Postgres include it).
+>
+> **First launch:** the app shows a login screen — register an account; the **first**
+> account becomes the OWNER. Push notifications + the Android live-metric badge require a
+> custom build + `google-services.json` (see `../NOTIFICATIONS_SETUP.md`), not Expo Go.
 
 ### 4. Create the database tables
 ```powershell

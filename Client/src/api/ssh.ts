@@ -5,7 +5,16 @@ import type { ExecResult } from '../types/contract';
 /** Run a single command over SSH (backend sanitizes it). */
 export function useExec() {
   return useMutation({
-    mutationFn: ({ serverId, command }: { serverId: number; command: string }) =>
-      api.post<ExecResult>(`/ssh/${serverId}/exec`, { command }),
+    mutationFn: ({
+      serverId,
+      command,
+      confirmed,
+      trusted,
+    }: {
+      serverId: number;
+      command: string;
+      confirmed?: boolean;
+      trusted?: boolean;
+    }) => api.post<ExecResult>(`/ssh/${serverId}/exec`, { command, confirmed, trusted }, serverId),
   });
 }

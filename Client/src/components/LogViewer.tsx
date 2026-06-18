@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSocket } from '../socket/SocketProvider';
+import { getVpsPassword } from '../lib/vpsPasswords';
 import type { LogType } from '../types/contract';
 
 const LOG_TYPES: LogType[] = ['pm2', 'nginx', 'system'];
@@ -40,7 +41,7 @@ export function LogViewer({ serverId }: { serverId: number }) {
     };
 
     socket.on('logs:data', onData);
-    socket.emit('logs:subscribe', { serverId, logType });
+    socket.emit('logs:subscribe', { serverId, logType, password: getVpsPassword(serverId) });
 
     return () => {
       socket.off('logs:data', onData);

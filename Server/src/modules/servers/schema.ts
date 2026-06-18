@@ -8,6 +8,7 @@ export const createServerSchema = z.object({
   port: z.number().int().min(1).max(65535).default(22),
   username: z.string().min(1),
   password: z.string().min(1),
+  rememberPassword: z.boolean().default(true),
   environment: environment.default('PRODUCTION'),
 });
 
@@ -18,6 +19,7 @@ export const updateServerSchema = z
     port: z.number().int().min(1).max(65535),
     username: z.string().min(1),
     password: z.string().min(1),
+    rememberPassword: z.boolean(),
     environment,
   })
   .partial();

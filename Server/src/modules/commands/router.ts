@@ -48,6 +48,13 @@ commandsRouter.post(
   '/:id/run',
   validateBody(runCommandSchema),
   asyncHandler(async (req, res) => {
-    res.json(await service.runCommand(idParam(req.params.id), req.body.serverId));
+    res.json(
+      await service.runCommand(
+        idParam(req.params.id),
+        req.body.serverId,
+        req.body.confirmed,
+        req.user?.role
+      )
+    );
   })
 );

@@ -9,6 +9,7 @@ export interface ServerFormValues {
   port: string; // kept as string in the form, coerced on submit
   username: string;
   password: string;
+  rememberPassword: boolean;
   environment: Environment;
 }
 
@@ -36,12 +37,14 @@ export function ServerForm({ mode, defaultValues, submitting, errorMessage, onSu
       port: '22',
       username: '',
       password: '',
+      rememberPassword: true,
       environment: 'PRODUCTION',
       ...defaultValues,
     },
   });
 
   const env = watch('environment');
+  const rememberPassword = watch('rememberPassword');
 
   return (
     <ScrollView className="flex-1 bg-bg" contentContainerClassName="p-4 gap-4">
@@ -98,6 +101,27 @@ export function ServerForm({ mode, defaultValues, submitting, errorMessage, onSu
         rules={mode === 'create' ? { required: 'Password is required' } : undefined}
         error={errors.password?.message}
       />
+
+      <Pressable
+        onPress={() => setValue('rememberPassword', !rememberPassword)}
+        className="flex-row items-center gap-3 rounded-lg border border-border bg-surface px-3 py-3"
+      >
+        <View
+          className={`h-5 w-5 items-center justify-center rounded border ${
+            rememberPassword ? 'border-accent bg-accent' : 'border-border bg-bg'
+          }`}
+        >
+          {rememberPassword ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+        </View>
+        <View className="flex-1">
+          <Text className="text-sm font-medium text-text">Remember password</Text>
+          <Text className="text-xs text-muted">
+            {rememberPassword
+              ? 'Stored securely so you stay connected.'
+              : "Not saved — you'll be asked for it each session."}
+          </Text>
+        </View>
+      </Pressable>
 
       <View className="gap-1.5">
         <Text className="text-sm font-medium text-text">Environment</Text>

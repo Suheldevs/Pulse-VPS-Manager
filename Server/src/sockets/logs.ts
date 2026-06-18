@@ -32,10 +32,10 @@ function tailCommand(logType: LogType, path?: string): string {
 export function registerLogHandlers(socket: S): void {
   const subs = new Map<number, Stream>();
 
-  socket.on('logs:subscribe', async ({ serverId, logType, path }) => {
+  socket.on('logs:subscribe', async ({ serverId, logType, path, password }) => {
     if (subs.has(serverId)) return; // already subscribed
     try {
-      const { client, stream } = await execStream(serverId, tailCommand(logType, path));
+      const { client, stream } = await execStream(serverId, tailCommand(logType, path), password);
       subs.set(serverId, { client, stream });
 
       let buffer = '';

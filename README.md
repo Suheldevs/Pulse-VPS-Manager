@@ -1,8 +1,12 @@
 # Pulse
 
-AI-assisted VPS management. Register Linux servers, watch live metrics & logs, run an
-in-app SSH terminal, save command templates, one-click Git deploy, and get Gemini-powered
-health analysis — from a React Native mobile app.
+AI-assisted VPS management from a React Native mobile app. Register Linux servers, watch
+live metrics with history charts, browse a full system **inventory** (domains/SSL,
+services, packages, cron, disks), run an in-app SSH terminal, edit files, save command
+templates, one-click Git deploy, and chat with a **context-aware Gemini assistant** that
+suggests one-click commands (risk-classified, with confirmation for destructive ones).
+Includes **JWT auth + roles**, and **Firebase push notifications** (status / threshold /
+deploy alerts + an Android live-metric notification).
 
 **Polyrepo** (two independent apps in this workspace):
 
@@ -17,7 +21,12 @@ health analysis — from a React Native mobile app.
 - [`system.md`](./system.md) — product overview, capabilities, security model
 - [`architecture.md`](./architecture.md) — stack, schema, REST + Socket.IO contracts, terminal design (§8.1)
 - [`phase wise roadmap.md`](./phase%20wise%20roadmap.md) — build order, Phase 1 tasks + mobile track
-- [`PROGRESS.md`](./PROGRESS.md) — what's built vs. todo · [`PHASE2_DESIGN.md`](./PHASE2_DESIGN.md) — Phase 2 plan
+- [`PROGRESS.md`](./PROGRESS.md) — what's built vs. todo (kept current) · [`PHASE2_DESIGN.md`](./PHASE2_DESIGN.md) — original Phase 2 plan
+- [`NOTIFICATIONS_SETUP.md`](./NOTIFICATIONS_SETUP.md) — Firebase/FCM push setup + Android build steps
+
+> Note: `architecture.md` / `system.md` describe the original Phase 1 design. The app has
+> since grown (auth, inventory, RAG, notifications, SSH pooling) — `PROGRESS.md` is the
+> authoritative status.
 
 ## Quick start
 
@@ -34,10 +43,12 @@ docker compose up --build     # http://localhost:4000
 ```powershell
 cd Server
 npm install
-copy .env.example .env        # fill DATABASE_URL, ENCRYPTION_KEY, GEMINI_API_KEY
-npm run prisma:migrate        # type "init" when prompted
+copy .env.example .env        # fill DATABASE_URL, ENCRYPTION_KEY, JWT_SECRET, GEMINI_API_KEY
+npm run prisma:migrate        # applies all migrations
 npm run dev                   # http://localhost:4000
 ```
+> `JWT_SECRET` (≥16 chars) is now **required**. `GEMINI_API_KEY` and `FIREBASE_SERVICE_ACCOUNT`
+> are optional (AI and push features degrade gracefully without them).
 
 **Mobile (new terminal):**
 ```powershell
@@ -55,19 +66,28 @@ cd Server;  npm run dev
 cd Client;  npm run android
 ```
 
-## Phase 1 status (scaffolded)
+## Status
 
-- ✅ Backend: servers CRUD + AES password encryption, SSH exec/metrics, command templates,
-  one-click deploy (socket-streamed), Gemini analyze/chat, Socket.IO terminal + log streaming.
-- ✅ Mobile: servers list, server detail + live metrics, **Android-first xterm terminal** with
-  accessory key row.
-- ⏳ Next: add/edit server form, logs screen, commands & deploy & AI screens (see roadmap M7–M11),
-  then run `npm install` + `prisma migrate` and test end-to-end on Android.
+- ✅ **Core**: servers CRUD + AES password encryption (+ optional "remember password" /
+  per-session unlock), SSH exec/metrics, command templates, one-click deploy, Socket.IO
+  terminal + log streaming, SFTP file manager.
+- ✅ **Metrics**: richer set (CPU/load/RAM/swap/disk/network/procs), background collector,
+  history API + in-app trend charts, retention/downsampling.
+- ✅ **Inventory** (system, domains/SSL, services, packages, cron, disks) collected over SSH.
+- ✅ **AI**: context-aware Gemini chat with memory, RAG over configs/logs (pgvector),
+  one-click **command buttons** with server-side risk classification + confirmation.
+- ✅ **Auth**: JWT login/register (first user = OWNER, others MEMBER), role-gated destructive
+  commands, authenticated REST **and** sockets.
+- ✅ **Notifications**: Firebase/FCM — status, threshold, deploy alerts + an Android ongoing
+  live-metric notification ([`NOTIFICATIONS_SETUP.md`](./NOTIFICATIONS_SETUP.md)).
+- ✅ **Performance**: per-server SSH **connection pooling** (warm, keep-alive, idle-closed).
+- ⏳ See `PROGRESS.md` → "Remaining / hardening" for the open items (role coverage on all
+  routes, AES-GCM, multi-instance alert state, etc.).
 
-> **No auth in Phase 1** — run on a trusted network only. Auth/RBAC arrive in Phase 2.
+> Auth is now enforced on every API route and socket. Run `prisma migrate deploy` (the
+> schema added auth, inventory, knowledge/pgvector, and notification tables).
 
 ## Type sync rule
 
 `Server/src/types/contract.ts` is the source of truth; `Client/src/types/contract.ts` is a
 verbatim mirror. Re-copy when the contract changes.
-# Pulse-VPS-Manager

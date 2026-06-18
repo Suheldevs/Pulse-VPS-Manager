@@ -1,10 +1,12 @@
 # Pulse — Progress Tracker
 
 > Living checklist of what's built and what's left. Update as you go.
-> Last updated: 2026-06-16 — Tasks 1–5 (mobile), tests, and audit/history all done & verified.
+> Last updated: 2026-06-18 — Added remember-password, richer metrics + charts, inventory,
+> RAG knowledge (pgvector), context-aware AI + command buttons, JWT auth + roles, FCM
+> notifications, SSH connection pooling, and a round of bug fixes. Server typecheck + 14 tests green.
 
-**Stack:** React Native + Expo + NativeWind (Client) · Node + Express + TS + Prisma + PostgreSQL + Socket.IO + SSH2 + Gemini (Server)
-**Model:** Polyrepo — `Server/` + `Client/` · types duplicated per repo · **no auth in Phase 1**
+**Stack:** React Native + Expo + NativeWind + FCM/Notifee (Client) · Node + Express + TS + Prisma + PostgreSQL + Socket.IO + SSH2 + Gemini + pgvector + firebase-admin (Server)
+**Model:** Polyrepo — `Server/` + `Client/` · types duplicated per repo · **JWT auth + roles enforced** (REST + sockets)
 
 Legend: `[x]` done · `[~]` partial · `[ ]` todo
 
@@ -89,6 +91,59 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 
 ---
 
+## 1b. Server — Phase 2+ (current iteration)
+
+### Auth & roles
+- [x] `User` model + `Role` (OWNER/MEMBER); first registrant becomes OWNER
+- [x] `modules/auth` — register/login/me (bcrypt + JWT), `middleware/auth.ts` (`requireAuth`/`requireOwner`)
+- [x] All `/api/*` routes (except `/auth`, `/ping`, `/internal`) require a Bearer token
+- [x] **Socket.IO authenticated** via JWT in the handshake (`io.use`)
+- [x] Role-gated destructive commands (MEMBER blocked from 🔴 danger)
+- [ ] ⚠️ `requireOwner` not yet applied to server/file/deploy mutation routes (see Remaining)
+
+### Remember-password / per-session unlock
+- [x] `encryptedPassword` nullable + `rememberPassword` flag; password optional at rest
+- [x] Transient password via `x-vps-password` header → `AsyncLocalStorage` (HTTP) / socket payload
+- [x] `getSshTarget` resolves stored OR transient password; 428 when missing
+
+### Metrics + charts
+- [x] Richer parser: load(1/5/15), swap, procs, net rx/tx (rate-derived), per the contract
+- [x] Background collector (`jobs/metrics.ts`) for remembered servers + retention prune
+- [x] `GET /servers/:id/metrics/history?range=` (SQL downsample) + internal cron endpoint
+- [x] In-process scheduler (`METRICS_INTERVAL_SECONDS`) + Render Cron Job path (`CRON_SECRET`)
+
+### Inventory (Phase 2)
+- [x] Tables: `SystemInfo`, `WebDomain`, `Service`, `Package`, `CronJob`, `DiskMount`, `CollectionRun`
+- [x] One-shot `INVENTORY_COMMAND` + defensive parser (nginx -T, certbot, systemd, pm2, dpkg, ss…)
+- [x] `modules/inventory` — `GET /:id`, `GET /:id/packages`, `POST /:id/refresh` (live SSH)
+- [x] Background inventory job (`INVENTORY_INTERVAL_SECONDS`) + empty-parse wipe guard
+
+### RAG knowledge (Phase 3 · pgvector)
+- [x] `CREATE EXTENSION vector`; `KnowledgeDoc` + `KnowledgeChunk(embedding vector(768))` + HNSW index
+- [x] `modules/knowledge` — collect configs/logs → **redact secrets** → chunk → embed (Gemini `text-embedding-004`) → store
+- [x] Re-embed only on content-hash change; embed-before-persist (atomic retry safety)
+- [x] `searchKnowledge` cosine top-k via `$queryRaw`
+
+### AI assistant (Phase 4)
+- [x] `buildServerContext` — inventory + latest metrics + RAG snippets (cited), no SSH
+- [x] Chat with **memory** (`ChatMessage`) + `GET/DELETE /ai/chat/:id/history`
+- [x] Structured chat reply `{ reply, commands[] }` (≤2 commands) — risk classified server-side
+- [x] `utils/commandRisk.ts` — classify safe/caution/danger + hard blocklist + `guardCommand`
+- [x] Exec/template guard: danger ⇒ `confirmed`, metachars only for trusted, role-aware
+
+### Notifications (FCM)
+- [x] `DeviceToken` + `ServerSubscription` models; `modules/notifications` (register/subscription)
+- [x] `utils/fcm.ts` (firebase-admin, no-op without `FIREBASE_SERVICE_ACCOUNT`, prunes stale tokens)
+- [x] Status-change, threshold (debounced), deploy, and ongoing live-metric (throttled) pushes
+- [ ] ⚠️ alert debounce/throttle is in-memory (per-process) — see Remaining
+
+### Performance
+- [x] **SSH connection pool** in `ssh-pool.ts` — one warm keep-alive connection per server,
+      reused by `exec`/`withSftp`, idle-closed after 60s; terminal/logs keep dedicated connections
+- [x] `closeAllConnections()` on graceful shutdown
+
+---
+
 ## 2. Client (`Client/`)
 
 ### M1–M2 · Bootstrap + infra
@@ -127,6 +182,18 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 - [ ] EAS build config
 - [x] `src/api/files.ts`, `src/api/activity.ts` hooks
 
+### Phase 2+ screens & infra (current iteration)
+- [x] **Auth**: `AuthProvider` + `AuthGate` + `LoginScreen`, token in SecureStore, `Authorization` header, 401→logout
+- [x] **Remember-password**: toggle in `ServerForm`, in-memory `vpsPasswords` store, `UnlockGate` per-session prompt
+- [x] **Graphs** screen (`servers/[id]/metrics.tsx`) — dependency-free `MetricChart`, range selector
+- [x] **Inventory** screen (`servers/[id]/inventory.tsx`) — system/domains/services/disks/cron/packages + live refresh
+- [x] **Dashboard** detail screen — embedded trend charts + system/inventory summary
+- [x] **AI command UI** — `CommandButton` (🟢🟡🔴), `ConfirmCommandModal`, `CommandRunner` (run/confirm/result), step-by-step auto-feed
+- [x] App-wide destructive confirmation (AI, command templates, terminal best-effort line guard)
+- [x] **Notifications**: `notifications/push.ts` + `background.ts` (FCM + Notifee, guarded), per-server settings screen, prompt-on-add
+- [x] Socket handshake sends JWT; native notification calls guarded (no crash without google-services.json)
+- [ ] EAS build config + ship `google-services.json` (see `NOTIFICATIONS_SETUP.md`)
+
 ---
 
 ## 3. Verification / Ops
@@ -140,15 +207,26 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 ---
 
 ## Known notes / risks
-- **No auth in Phase 1** — trusted-network only until Phase 2.
+- Auth is enforced (REST + sockets). First registered user is OWNER.
 - Terminal xterm.js loads from **CDN** (needs device internet); inline into `terminal.html` for offline.
-- Metric parser tuned for Debian/Ubuntu (`top`/`free -m`/`df -BG`); other distros may need tweaks.
+- Metric/inventory parsers tuned for Debian/Ubuntu; nginx/SSL parsing is best-effort regex.
+- Background metrics/inventory/notifications only run for **remembered-password** servers (collector needs stored creds).
+- Push notifications + the Android live-metric badge need a **custom build** + `google-services.json` (not Expo Go).
+- pgvector RAG requires the `vector` extension (enabled in the migration; available on Render Postgres).
 - Type-sync rule: re-copy `Server/src/types/contract.ts` → `Client/src/types/contract.ts` on contract changes.
 
 ---
 
+## Remaining / hardening (open items from code review)
+- [ ] Apply `requireOwner` to server/file/deploy/template-create routes (members currently can mutate)
+- [ ] Treat command templates as untrusted (don't bypass the sanitizer) / per-resource ownership ACL
+- [ ] Switch password encryption from AES-256-CBC → **AES-256-GCM** (add integrity tag)
+- [ ] Persist notification alert debounce/throttle state (breaks across instances/restarts)
+- [ ] SSH `connect` retry hardening; logout should unregister the device push token
+- [ ] Low: bcrypt cost 10→12, await `close()` on shutdown, verify Gemini model id, AuthProvider clear-token only on 401
+
 ## Next up (suggested order)
-1. Run `prisma migrate dev` against a real Postgres (now also creates `AuditLog` + `CommandHistory`).
-2. End-to-end test on Android against a real VPS (the full flow).
-3. M11 polish + EAS build config.
-4. Phase 2: see `PHASE2_DESIGN.md` (monitoring worker + FCM/email notifications).
+1. `prisma migrate deploy` against real Postgres (auth, inventory, knowledge/pgvector, notifications tables).
+2. Add `google-services.json`, `npx expo prebuild --clean`, build Android, test push end-to-end.
+3. End-to-end on Android against a real VPS (full flow incl. AI command buttons + confirmation).
+4. Work through the hardening list above (start with roles + AES-GCM).

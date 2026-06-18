@@ -19,6 +19,11 @@ jest.mock('../utils/ssh-pool', () => ({
   execStream: jest.fn(() => Promise.resolve({ client: fakeClient, stream: fakeLogStream })),
 }));
 
+// Socket auth verifies the handshake token; accept any non-empty token in tests.
+jest.mock('../modules/auth/service', () => ({
+  verifyToken: () => ({ sub: 1, email: 'test@pulse.dev', role: 'OWNER' }),
+}));
+
 import { attachSockets } from '../sockets';
 
 let httpServer: HttpServer;
@@ -42,7 +47,7 @@ afterAll(() => {
 });
 
 function connect(): ClientSocket {
-  return ioClient(url, { transports: ['websocket'], forceNew: true });
+  return ioClient(url, { transports: ['websocket'], forceNew: true, auth: { token: 'test' } });
 }
 
 describe('terminal socket', () => {

@@ -2,6 +2,7 @@ import type { Server as IoServer } from 'socket.io';
 import { exec } from '../../utils/ssh-pool';
 import { shellQuote } from '../../utils/sanitize';
 import { recordAudit, recordCommand } from '../../utils/audit';
+import { notifyDeploy } from '../notifications/service';
 import { logger } from '../../config/logger';
 
 export interface DeployOptions {
@@ -44,22 +45,19 @@ export async function runDeploy(
       recordCommand({ serverId, command, source: 'deploy', result });
       const output = stdout + (stderr ? `\n${stderr}` : '');
       if (code !== 0) {
-        io.emit('deploy:error', {
-          serverId,
-          message: `Step "${step}" failed (exit ${code}): ${stderr || stdout}`,
-        });
+        const message = `Step "${step}" failed (exit ${code}): ${stderr || stdout}`;
+        io.emit('deploy:error', { serverId, message });
+        void notifyDeploy(serverId, false, message);
         return;
       }
-      io.emit('deploy:log', {
-        serverId,
-        step,
-        output,
-        done: i === steps.length - 1,
-      });
+      const done = i === steps.length - 1;
+      io.emit('deploy:log', { serverId, step, output, done });
+      if (done) void notifyDeploy(serverId, true, `Deployed ${opts.branch ?? 'main'} successfully`);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       logger.error(`Deploy step "${step}" errored`, message);
       io.emit('deploy:error', { serverId, message: `Step "${step}" errored: ${message}` });
+      void notifyDeploy(serverId, false, `Step "${step}" errored: ${message}`);
       return;
     }
   }

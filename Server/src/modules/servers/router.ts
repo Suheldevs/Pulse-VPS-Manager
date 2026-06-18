@@ -56,3 +56,15 @@ serversRouter.get(
     res.json(await service.fetchAndStoreStatus(idParam(req.params.id)));
   })
 );
+
+const RANGES = ['1h', '6h', '24h', '7d'] as const;
+
+serversRouter.get(
+  '/:id/metrics/history',
+  asyncHandler(async (req, res) => {
+    const range = RANGES.includes(req.query.range as never)
+      ? (req.query.range as (typeof RANGES)[number])
+      : '24h';
+    res.json(await service.getMetricsHistory(idParam(req.params.id), range));
+  })
+);

@@ -10,7 +10,9 @@
     "icon": "https://www.creativefabrica.com/wp-content/uploads/2021/06/16/Pulse-icon-illustration-template-design-Graphics-13455662-1.jpg",
     "android": {
       "package": "co.quippy.pulse",
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "googleServicesFile": "./google-services.json",
+      "permissions": ["POST_NOTIFICATIONS"]
     },
     "ios": {
       "bundleIdentifier": "co.quippy.pulse",
@@ -18,7 +20,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-asset"
+      "expo-asset",
+      "@react-native-firebase/app"
     ],
     "experiments": {
       "typedRoutes": true

@@ -11,7 +11,7 @@ jest.mock('../config/prisma', () => ({
       update: jest.fn(),
       delete: jest.fn(),
     },
-    serverMetric: { create: jest.fn() },
+    serverMetric: { create: jest.fn(), findFirst: jest.fn() },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
     commandHistory: { create: jest.fn().mockResolvedValue({}) },
   },
@@ -20,6 +20,17 @@ jest.mock('../config/prisma', () => ({
 
 jest.mock('../utils/ssh-pool', () => ({
   exec: jest.fn(),
+  // app.ts middleware runs each request inside this store; a pass-through is enough.
+  sshPasswordStore: { run: (_store: unknown, cb: () => unknown) => cb(), getStore: () => undefined },
+}));
+
+// Bypass JWT auth in these route tests; inject an OWNER user.
+jest.mock('../middleware/auth', () => ({
+  requireAuth: (req: { user?: unknown }, _res: unknown, next: () => void) => {
+    req.user = { sub: 1, email: 'test@pulse.dev', role: 'OWNER' };
+    next();
+  },
+  requireOwner: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 import { createApp } from '../app';
@@ -39,6 +50,7 @@ const baseRow = {
   port: 22,
   username: 'root',
   encryptedPassword: 'abcd:ef01',
+  rememberPassword: true,
   environment: 'PRODUCTION',
   status: 'UNKNOWN',
   createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -83,6 +95,26 @@ describe('POST /api/servers', () => {
     expect(res.body).not.toHaveProperty('encryptedPassword');
   });
 
+  it('does NOT store a password when rememberPassword is false', async () => {
+    mockPrisma.server.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+      Promise.resolve({ ...baseRow, ...data })
+    );
+
+    const res = await request(app).post('/api/servers').send({
+      name: 'web-1',
+      host: '10.0.0.1',
+      username: 'root',
+      password: 'secret123',
+      rememberPassword: false,
+    });
+
+    expect(res.status).toBe(201);
+    const arg = mockPrisma.server.create.mock.calls[0][0].data;
+    expect(arg.encryptedPassword).toBeNull();
+    expect(arg.rememberPassword).toBe(false);
+    expect(res.body.rememberPassword).toBe(false);
+  });
+
   it('rejects invalid body with 400', async () => {
     const res = await request(app).post('/api/servers').send({ name: 'no-host' });
     expect(res.status).toBe(400);
@@ -92,6 +124,7 @@ describe('POST /api/servers', () => {
 describe('GET /api/servers/:id/status', () => {
   it('parses SSH metrics and persists a snapshot', async () => {
     mockPrisma.server.findUnique.mockResolvedValue(baseRow);
+    mockPrisma.serverMetric.findFirst.mockResolvedValue(null);
     mockPrisma.serverMetric.create.mockResolvedValue({});
     mockPrisma.server.update.mockResolvedValue(baseRow);
     mockExec.mockResolvedValue({

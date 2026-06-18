@@ -12,11 +12,20 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useDirListing, useFileContent, useWriteFile } from '../../src/api/files';
 import { useToast } from '../../src/components/Toast';
+import { UnlockGate } from '../../src/components/UnlockGate';
 import type { FileEntryDTO } from '../../src/types/contract';
 
 export default function FilesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const serverId = Number(id);
+  return (
+    <UnlockGate serverId={serverId}>
+      <FilesView serverId={serverId} />
+    </UnlockGate>
+  );
+}
+
+function FilesView({ serverId }: { serverId: number }) {
   const [path, setPath] = useState('.');
   const [openPath, setOpenPath] = useState<string | null>(null);
 

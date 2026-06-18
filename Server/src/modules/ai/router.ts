@@ -28,6 +28,22 @@ aiRouter.post(
   '/chat',
   validateBody(chatSchema),
   asyncHandler(async (req, res) => {
-    res.json({ reply: await service.chat(req.body.message, req.body.serverId) });
+    // Returns { reply, commands: [{ cmd, description, risk }] }
+    res.json(await service.chat(req.body.message, req.body.serverId));
+  })
+);
+
+aiRouter.get(
+  '/chat/:serverId/history',
+  asyncHandler(async (req, res) => {
+    res.json(await service.getChatHistory(idParam(req.params.serverId)));
+  })
+);
+
+aiRouter.delete(
+  '/chat/:serverId/history',
+  asyncHandler(async (req, res) => {
+    await service.clearChatHistory(idParam(req.params.serverId));
+    res.status(204).send();
   })
 );

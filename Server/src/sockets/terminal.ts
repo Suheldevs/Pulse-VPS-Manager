@@ -16,10 +16,10 @@ export function registerTerminalHandlers(socket: S): void {
   // One PTY session per serverId on this socket.
   const sessions = new Map<number, Session>();
 
-  socket.on('terminal:open', async ({ serverId }) => {
+  socket.on('terminal:open', async ({ serverId, password }) => {
     if (sessions.has(serverId)) return;
     try {
-      const { client, stream } = await openShell(serverId);
+      const { client, stream } = await openShell(serverId, 80, 24, password);
       sessions.set(serverId, { client, stream });
 
       stream.on('data', (d: Buffer) => {

@@ -1,4 +1,6 @@
 import '../global.css';
+import '../src/notifications/background'; // registers FCM background handler at load
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Link, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -7,6 +9,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '../src/lib/queryClient';
 import { SocketProvider } from '../src/socket/SocketProvider';
 import { ToastProvider } from '../src/components/Toast';
+import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
+import { AuthGate } from '../src/auth/AuthGate';
+import { CommandRunnerProvider } from '../src/components/CommandRunner';
+import { createChannels, setupForegroundHandler } from '../src/notifications/push';
 
 function HeaderLink({ href, label }: { href: string; label: string }) {
   return (
@@ -18,14 +24,46 @@ function HeaderLink({ href, label }: { href: string; label: string }) {
   );
 }
 
+function LogoutButton() {
+  const { logout } = useAuth();
+  return (
+    <Pressable hitSlop={8} onPress={() => void logout()}>
+      <Text className="text-base text-muted">Logout</Text>
+    </Pressable>
+  );
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <SocketProvider>
+        <AuthProvider>
           <ToastProvider>
             <StatusBar style="light" />
-            <Stack
+            <AuthGate>
+              <SocketProvider>
+                <CommandRunnerProvider>
+                  <AppStack />
+                </CommandRunnerProvider>
+              </SocketProvider>
+            </AuthGate>
+          </ToastProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppStack() {
+  // Channels + foreground live-update handling once the authed app mounts.
+  useEffect(() => {
+    void createChannels();
+    const unsub = setupForegroundHandler();
+    return unsub;
+  }, []);
+
+  return (
+    <Stack
               screenOptions={{
                 headerStyle: { backgroundColor: '#0a0a0a' },
                 headerTitleStyle: { color: '#ededed' },
@@ -37,6 +75,7 @@ export default function RootLayout() {
                 name="index"
                 options={{
                   title: 'Pulse · Servers',
+                  headerLeft: () => <LogoutButton />,
                   headerRight: () => (
                     <View className="flex-row items-center gap-4">
                       <HeaderLink href="/activity" label="Activity" />
@@ -51,14 +90,13 @@ export default function RootLayout() {
               <Stack.Screen name="servers/[id]/terminal" options={{ title: 'Terminal' }} />
               <Stack.Screen name="servers/[id]/logs" options={{ title: 'Logs' }} />
               <Stack.Screen name="servers/[id]/deploy" options={{ title: 'Deploy' }} />
+              <Stack.Screen name="servers/[id]/metrics" options={{ title: 'Graphs' }} />
+              <Stack.Screen name="servers/[id]/inventory" options={{ title: 'Inventory' }} />
+              <Stack.Screen name="servers/[id]/notifications" options={{ title: 'Notifications' }} />
               <Stack.Screen name="files/index" options={{ title: 'Files' }} />
               <Stack.Screen name="commands/index" options={{ title: 'Commands' }} />
               <Stack.Screen name="ai/index" options={{ title: 'AI Assistant' }} />
               <Stack.Screen name="activity/index" options={{ title: 'Activity' }} />
-            </Stack>
-          </ToastProvider>
-        </SocketProvider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+    </Stack>
   );
 }

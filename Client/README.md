@@ -1,8 +1,14 @@
 # Pulse — Client
 
-React Native + Expo mobile app for Pulse (VPS management). NativeWind (Tailwind), Expo Router, TanStack Query, socket.io-client, xterm.js-in-WebView terminal.
+React Native + Expo mobile app for Pulse (VPS management). NativeWind (Tailwind), Expo Router,
+TanStack Query, socket.io-client, xterm.js-in-WebView terminal, JWT auth (SecureStore),
+react-native-firebase + Notifee push notifications.
 
-> Part of the **Pulse** polyrepo. The backend lives in `../Server`. See `../system.md`, `../architecture.md`, `../phase wise roadmap.md`.
+> Part of the **Pulse** polyrepo. The backend lives in `../Server`. See `../system.md`,
+> `../architecture.md`, and `../NOTIFICATIONS_SETUP.md` (push setup + custom build).
+
+> **Auth:** the app opens to a login screen; register an account (first one is OWNER).
+> The JWT is stored in SecureStore and sent on every request + socket handshake.
 
 ## Setup
 
@@ -38,17 +44,29 @@ Esc/Tab/Ctrl/arrows that Android soft keyboards lack. See `../architecture.md` �
 
 ```
 app/                       Expo Router screens
-  _layout.tsx              providers (QueryClient, Socket) + dark theme
+  _layout.tsx              Auth + Toast + Socket + CommandRunner providers, AuthGate, dark Stack
   index.tsx                servers list
-  servers/[id]/index.tsx   server detail + metrics
-  servers/[id]/terminal.tsx terminal
+  servers/[id]/index.tsx   server dashboard (metrics + trend charts + system/inventory summary)
+  servers/[id]/            terminal · logs · deploy · metrics (graphs) · inventory · notifications · edit
+  ai/index.tsx             AI chat with command buttons + step-by-step
+  files/ · commands/ · activity/
 src/
-  api/                     fetch client + TanStack Query hooks
-  socket/                  Socket.IO provider
-  components/              MetricCard, StatusBadge, TerminalWebView, KeyRow
-  lib/                     env, queryClient
+  api/                     fetch client (auth + x-vps-password headers) + Query hooks
+  auth/                    AuthProvider, AuthGate, LoginScreen
+  socket/                  Socket.IO provider (JWT in handshake)
+  notifications/           push.ts (FCM/Notifee) + background.ts handler
+  components/              MetricCard, MetricChart, StatusBadge, TerminalWebView, KeyRow,
+                           CommandButton, CommandRunner, ConfirmCommandModal, UnlockGate
+  lib/                     env, queryClient, authToken, vpsPasswords, commandRisk
   types/contract.ts        MIRROR of Server/src/types/contract.ts
 ```
+
+## Notifications & build
+
+Push (incl. the Android ongoing live-metric notification) uses `@react-native-firebase/*` +
+`@notifee/react-native` — these need a **custom dev/EAS build** and `google-services.json`
+(won't work in Expo Go). The native calls are guarded, so the app still runs without them.
+Full steps: `../NOTIFICATIONS_SETUP.md`.
 
 ## Type sync
 

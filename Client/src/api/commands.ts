@@ -40,7 +40,14 @@ export function useDeleteCommand() {
 
 export function useRunCommand() {
   return useMutation({
-    mutationFn: ({ id, serverId }: { id: number; serverId: number }) =>
-      api.post<ExecResult>(`/commands/${id}/run`, { serverId }),
+    mutationFn: ({
+      id,
+      serverId,
+      confirmed,
+    }: {
+      id: number;
+      serverId: number;
+      confirmed?: boolean;
+    }) => api.post<ExecResult>(`/commands/${id}/run`, { serverId, confirmed }, serverId),
   });
 }

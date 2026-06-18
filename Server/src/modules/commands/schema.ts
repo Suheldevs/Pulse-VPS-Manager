@@ -11,6 +11,8 @@ export const updateCommandSchema = createCommandSchema.partial();
 
 export const runCommandSchema = z.object({
   serverId: z.number().int().positive(),
+  // Set after the user clears the danger confirmation modal.
+  confirmed: z.boolean().optional(),
 });
 
 export type CreateCommandBody = z.infer<typeof createCommandSchema>;

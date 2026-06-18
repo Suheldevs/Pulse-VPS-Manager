@@ -11,6 +11,10 @@ export interface DeployInput {
 export function useTriggerDeploy() {
   return useMutation({
     mutationFn: ({ serverId, branch, dir }: DeployInput) =>
-      api.post<{ serverId: number; started: boolean }>(`/deploy/${serverId}`, { branch, dir }),
+      api.post<{ serverId: number; started: boolean }>(
+        `/deploy/${serverId}`,
+        { branch, dir },
+        serverId
+      ),
   });
 }

@@ -26,7 +26,10 @@ export function createDeployRouter(io: IoServer): Router {
       const serverId = idParam(req.params.serverId);
       // Fire-and-stream: respond immediately, progress arrives over the socket.
       res.status(202).json({ serverId, started: true });
-      void runDeploy(io, serverId, req.body);
+      runDeploy(io, serverId, req.body).catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        io.emit('deploy:error', { serverId, message: `Deploy failed to start: ${message}` });
+      });
     })
   );
   return router;

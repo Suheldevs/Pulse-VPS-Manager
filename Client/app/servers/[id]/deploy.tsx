@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTriggerDeploy } from '../../../src/api/deploy';
 import { useSocket } from '../../../src/socket/SocketProvider';
 import { useToast } from '../../../src/components/Toast';
+import { UnlockGate } from '../../../src/components/UnlockGate';
 
 // The fixed deploy pipeline (matches Server/src/modules/deploy/service.ts).
 const STEPS = ['git pull', 'npm install', 'npm run build', 'pm2 restart all'] as const;
@@ -12,6 +13,14 @@ type StepState = 'pending' | 'running' | 'done' | 'error';
 export default function DeployScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const serverId = Number(id);
+  return (
+    <UnlockGate serverId={serverId}>
+      <DeployView serverId={serverId} />
+    </UnlockGate>
+  );
+}
+
+function DeployView({ serverId }: { serverId: number }) {
   const socket = useSocket();
   const trigger = useTriggerDeploy();
   const toast = useToast();

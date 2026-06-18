@@ -6,6 +6,8 @@ import { CommandCard } from '../../src/components/CommandCard';
 import { CommandOutput } from '../../src/components/CommandOutput';
 import { EmptyState, ErrorState, Loading } from '../../src/components/States';
 import { useToast } from '../../src/components/Toast';
+import { useCommandRunner } from '../../src/components/CommandRunner';
+import { classifyCommand } from '../../src/lib/commandRisk';
 import type { CommandTemplateDTO, ExecResult } from '../../src/types/contract';
 
 export default function CommandsScreen() {
@@ -14,6 +16,7 @@ export default function CommandsScreen() {
 
   const { data, isLoading, isError, error } = useCommands(serverId);
   const run = useRunCommand();
+  const runner = useCommandRunner();
   const toast = useToast();
 
   const [runningId, setRunningId] = useState<number | null>(null);
@@ -29,24 +32,35 @@ export default function CommandsScreen() {
     return [...byCat.entries()].map(([title, items]) => ({ title, data: items }));
   }, [data]);
 
-  const onRun = (cmd: CommandTemplateDTO) => {
-    if (!serverId) {
-      toast('Open Commands from a server to run', 'info');
-      return;
-    }
+  const execTemplate = (cmd: CommandTemplateDTO, confirmed: boolean) => {
     setRunningId(cmd.id);
     run.mutate(
-      { id: cmd.id, serverId },
+      { id: cmd.id, serverId: serverId!, confirmed },
       {
         onSuccess: (result) => {
           setOutput({ title: cmd.name, result });
-          toast(result.code === 0 ? 'Command finished' : `Exited ${result.code}`,
-            result.code === 0 ? 'success' : 'error');
+          toast(
+            result.code === 0 ? 'Command finished' : `Exited ${result.code}`,
+            result.code === 0 ? 'success' : 'error'
+          );
         },
         onError: (e) => toast((e as Error).message, 'error'),
         onSettled: () => setRunningId(null),
       }
     );
+  };
+
+  const onRun = (cmd: CommandTemplateDTO) => {
+    if (!serverId) {
+      toast('Open Commands from a server to run', 'info');
+      return;
+    }
+    // Destructive templates require confirmation before running.
+    if (classifyCommand(cmd.command) === 'danger') {
+      runner.confirm(cmd.command, () => execTemplate(cmd, true));
+    } else {
+      execTemplate(cmd, false);
+    }
   };
 
   if (isLoading) return <Loading label="Loading commands…" />;

@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma';
 import { HttpError } from '../../middleware/errorHandler';
 import { exec } from '../../utils/ssh-pool';
 import { assertSafeCommand } from '../../utils/sanitize';
+import { guardCommand } from '../../utils/commandRisk';
 import { recordAudit, recordCommand } from '../../utils/audit';
 import type { CommandTemplateDTO, ExecResult } from '../../types/contract';
 import type { CreateCommandBody, UpdateCommandBody } from './schema';
@@ -47,10 +48,21 @@ export async function deleteCommand(id: number): Promise<void> {
   await prisma.commandTemplate.delete({ where: { id } });
 }
 
-export async function runCommand(id: number, serverId: number): Promise<ExecResult> {
+export async function runCommand(
+  id: number,
+  serverId: number,
+  confirmed?: boolean,
+  role?: 'OWNER' | 'MEMBER'
+): Promise<ExecResult> {
   const template = await prisma.commandTemplate.findUnique({ where: { id } });
   if (!template) throw new HttpError(404, `Command ${id} not found`);
-  const command = assertSafeCommand(template.command);
+  // Templates are user-authored (trusted → metacharacters allowed), but a
+  // destructive template still requires explicit confirmation.
+  const command = guardCommand(
+    template.command,
+    { trusted: true, confirmed, role },
+    assertSafeCommand
+  );
   const result = await exec(serverId, command);
   recordCommand({ serverId, command, source: 'template', result });
   recordAudit('COMMAND_RUN', `server:${serverId}`, template.name);

@@ -13,7 +13,8 @@ model Server {
   host              String
   port              Int          @default(22)
   username          String
-  encryptedPassword String
+  encryptedPassword String?      // null when the user opted NOT to remember the password
+  rememberPassword  Boolean      @default(true)
   environment       Environment  @default(PRODUCTION)
   status            ServerStatus @default(UNKNOWN)
   createdAt         DateTime     @default(now())
@@ -22,6 +23,18 @@ model Server {
   commands CommandTemplate[]
   metrics  ServerMetric[]
   history  CommandHistory[]
+
+  // Inventory / knowledge (Phase 2-4)
+  systemInfo     SystemInfo?
+  webDomains     WebDomain[]
+  services       Service[]
+  packages       Package[]
+  cronJobs       CronJob[]
+  diskMounts     DiskMount[]
+  collectionRuns CollectionRun[]
+  knowledgeDocs  KnowledgeDoc[]
+  chatMessages   ChatMessage[]
+  subscriptions  ServerSubscription[]
 }
 
 model AuditLog {
@@ -68,7 +81,207 @@ model ServerMetric {
   diskUsed   Float
   diskTotal  Float
   uptime     String
+  load1        Float  @default(0)
+  load5        Float  @default(0)
+  load15       Float  @default(0)
+  swapUsed     Float  @default(0)
+  swapTotal    Float  @default(0)
+  processCount Int    @default(0)
+  netRxBytes   Float  @default(0) // cumulative counter, used to derive rate
+  netTxBytes   Float  @default(0)
+  netRxKbps    Float  @default(0) // derived throughput
+  netTxKbps    Float  @default(0)
   recordedAt DateTime @default(now())
+
+  @@index([serverId, recordedAt])
+}
+
+// ---------- Phase 2: structured inventory ----------
+
+model SystemInfo {
+  serverId    Int      @id
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  hostname    String?
+  os          String?
+  kernel      String?
+  arch        String?
+  cpuModel    String?
+  cpuCores    Int?
+  ramTotalMb  Int?
+  collectedAt DateTime @default(now())
+}
+
+model WebDomain {
+  id          Int       @id @default(autoincrement())
+  serverId    Int
+  server      Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  domain      String
+  port        Int?
+  root        String?
+  proxyTarget String?
+  sslIssuer   String?
+  sslExpiry   DateTime?
+  configPath  String?
+  collectedAt DateTime  @default(now())
+
+  @@index([serverId])
+}
+
+model Service {
+  id            Int      @id @default(autoincrement())
+  serverId      Int
+  server        Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name          String
+  type          String // pm2 | systemd
+  status        String?
+  enabledAtBoot Boolean  @default(false)
+  port          Int?
+  collectedAt   DateTime @default(now())
+
+  @@index([serverId])
+}
+
+model Package {
+  id          Int      @id @default(autoincrement())
+  serverId    Int
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String
+  version     String?
+  collectedAt DateTime @default(now())
+
+  @@index([serverId])
+  @@index([serverId, name])
+}
+
+model CronJob {
+  id          Int      @id @default(autoincrement())
+  serverId    Int
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  owner       String?
+  schedule    String?
+  command     String
+  collectedAt DateTime @default(now())
+
+  @@index([serverId])
+}
+
+model DiskMount {
+  id          Int      @id @default(autoincrement())
+  serverId    Int
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  mountPoint  String
+  fsType      String?
+  totalGb     Float?
+  usedGb      Float?
+  collectedAt DateTime @default(now())
+
+  @@index([serverId])
+}
+
+model CollectionRun {
+  id         Int       @id @default(autoincrement())
+  serverId   Int
+  server     Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  kind       String // inventory | knowledge
+  status     String // ok | error
+  detail     String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([serverId, startedAt])
+}
+
+// ---------- Phase 3: RAG knowledge base ----------
+
+model KnowledgeDoc {
+  id          Int              @id @default(autoincrement())
+  serverId    Int
+  server      Server           @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  kind        String // config | log
+  path        String
+  content     String // redacted body
+  contentHash String
+  collectedAt DateTime         @default(now())
+  chunks      KnowledgeChunk[]
+
+  @@unique([serverId, path])
+  @@index([serverId])
+}
+
+model KnowledgeChunk {
+  id         Int          @id @default(autoincrement())
+  docId      Int
+  doc        KnowledgeDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
+  serverId   Int // denormalized for filtering similarity search
+  chunkIndex Int
+  text       String
+  // pgvector column; read/written via raw SQL (Prisma can't query vector ops).
+  embedding  Unsupported("vector(768)")?
+
+  @@index([serverId])
+  @@index([docId])
+}
+
+// ---------- Phase 4: AI chat memory ----------
+
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  serverId  Int
+  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  role      String // user | ai
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([serverId, createdAt])
+}
+
+// ---------- Auth ----------
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(MEMBER)
+  createdAt    DateTime @default(now())
+
+  deviceTokens  DeviceToken[]
+  subscriptions ServerSubscription[]
+}
+
+model DeviceToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String // android | ios
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ServerSubscription {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serverId        Int
+  server          Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  enabled         Boolean  @default(true)
+  liveMetrics     Boolean  @default(false)
+  notifyStatus    Boolean  @default(true)
+  notifyThreshold Boolean  @default(true)
+  notifyDeploy    Boolean  @default(true)
+  cpuThreshold    Int      @default(90)
+  ramThreshold    Int      @default(90)
+  diskThreshold   Int      @default(90)
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, serverId])
+  @@index([serverId])
+}
+
+enum Role {
+  OWNER
+  MEMBER
 }
 
 enum Environment {

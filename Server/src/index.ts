@@ -4,6 +4,9 @@ import { logger } from './config/logger';
 import { disconnectPrisma } from './config/prisma';
 import { createApp } from './app';
 import { attachSockets } from './sockets';
+import { startMetricsScheduler, stopMetricsScheduler } from './jobs/metrics';
+import { startInventoryScheduler, stopInventoryScheduler } from './jobs/inventory';
+import { closeAllConnections } from './utils/ssh-pool';
 
 async function main(): Promise<void> {
   const httpServer = createServer();
@@ -15,8 +18,14 @@ async function main(): Promise<void> {
     logger.info(`🚀 pulse-server listening on http://localhost:${env.PORT}`);
   });
 
+  startMetricsScheduler();
+  startInventoryScheduler();
+
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received, shutting down...`);
+    stopMetricsScheduler();
+    stopInventoryScheduler();
+    closeAllConnections();
     io.close();
     httpServer.close();
     await disconnectPrisma();

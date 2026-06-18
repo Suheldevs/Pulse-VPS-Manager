@@ -5,3 +5,4 @@ process.env.DATABASE_URL =
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY ?? '0'.repeat(64);
 process.env.SOCKET_CORS_ORIGIN = '*';
 process.env.PORT = '4099';
+process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'test-jwt-secret-0123456789';

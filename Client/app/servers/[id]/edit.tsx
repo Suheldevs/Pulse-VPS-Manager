@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useServer, useUpdateServer } from '../../../src/api/servers';
 import { ServerForm, type ServerFormValues } from '../../../src/components/ServerForm';
 import { useToast } from '../../../src/components/Toast';
+import { clearVpsPassword, setVpsPassword } from '../../../src/lib/vpsPasswords';
 
 export default function EditServerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,12 +27,19 @@ export default function EditServerScreen() {
         host: values.host,
         port: Number(values.port),
         username: values.username,
+        rememberPassword: values.rememberPassword,
         environment: values.environment,
         // only send password if the user typed a new one
         ...(values.password ? { password: values.password } : {}),
       },
       {
         onSuccess: () => {
+          // Keep the session store consistent with the new "remember" choice.
+          if (values.rememberPassword) {
+            clearVpsPassword(serverId);
+          } else if (values.password) {
+            setVpsPassword(serverId, values.password);
+          }
           toast('Server updated', 'success');
           router.back();
         },
@@ -50,6 +58,7 @@ export default function EditServerScreen() {
           host: server.host,
           port: String(server.port),
           username: server.username,
+          rememberPassword: server.rememberPassword,
           environment: server.environment,
         }}
         submitting={update.isPending}
