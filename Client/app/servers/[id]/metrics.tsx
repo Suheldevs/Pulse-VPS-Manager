@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useServerMetricsHistory } from '../../../src/api/servers';
 import { MetricChart } from '../../../src/components/MetricChart';
+import { ErrorState, Skeleton } from '../../../src/components/States';
 import type { MetricsRange } from '../../../src/types/contract';
 
 const RANGES: MetricsRange[] = ['1h', '6h', '24h', '7d'];
@@ -11,7 +12,7 @@ export default function MetricsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const serverId = Number(id);
   const [range, setRange] = useState<MetricsRange>('24h');
-  const { data, isLoading, isError, error } = useServerMetricsHistory(serverId, range);
+  const { data, isLoading, isError, error, refetch } = useServerMetricsHistory(serverId, range);
 
   const points = data?.points ?? [];
   const pct = (used: number, total: number) => (total > 0 ? (used / total) * 100 : 0);
@@ -35,9 +36,13 @@ export default function MetricsScreen() {
       </View>
 
       {isLoading ? (
-        <ActivityIndicator color="#5e6ad2" />
+        <View className="gap-3">
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
+        </View>
       ) : isError ? (
-        <Text className="text-danger">{(error as Error).message}</Text>
+        <ErrorState message={(error as Error).message} onRetry={refetch} />
       ) : points.length === 0 ? (
         <View className="items-center justify-center py-12">
           <Text className="text-muted">No metrics recorded for this range yet.</Text>

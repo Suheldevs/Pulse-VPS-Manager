@@ -2,12 +2,12 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { useServers } from '../src/api/servers';
 import { StatusBadge } from '../src/components/StatusBadge';
-import { EmptyState, ErrorState, Loading } from '../src/components/States';
+import { EmptyState, ErrorState, ListSkeleton } from '../src/components/States';
 
 export default function ServersScreen() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useServers();
 
-  if (isLoading) return <Loading label="Loading servers…" />;
+  if (isLoading) return <ListSkeleton />;
   if (isError) return <ErrorState message={(error as Error).message} onRetry={refetch} />;
   if (data && data.length === 0) {
     return (

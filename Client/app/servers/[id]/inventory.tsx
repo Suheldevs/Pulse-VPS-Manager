@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { useLocalSearchParams } from 'expo-router';
 import { useInventory, usePackages, useRefreshInventory } from '../../../src/api/inventory';
 import { useToast } from '../../../src/components/Toast';
+import { ErrorState, ListSkeleton } from '../../../src/components/States';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -27,7 +28,7 @@ function Row({ left, right }: { left: string; right?: string }) {
 export default function InventoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const serverId = Number(id);
-  const { data, isLoading, isError, error } = useInventory(serverId);
+  const { data, isLoading, isError, error, refetch } = useInventory(serverId);
   const refresh = useRefreshInventory(serverId);
   const toast = useToast();
 
@@ -40,19 +41,9 @@ export default function InventoryScreen() {
       onError: (e) => toast((e as Error).message, 'error'),
     });
 
-  if (isLoading) {
-    return (
-      <View className="flex-1 items-center justify-center bg-bg">
-        <ActivityIndicator color="#5e6ad2" />
-      </View>
-    );
-  }
+  if (isLoading) return <ListSkeleton />;
   if (isError) {
-    return (
-      <View className="flex-1 items-center justify-center bg-bg p-6">
-        <Text className="text-danger">{(error as Error).message}</Text>
-      </View>
-    );
+    return <ErrorState message={(error as Error).message} onRetry={refetch} />;
   }
 
   const inv = data!;

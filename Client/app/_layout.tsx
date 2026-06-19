@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '../src/lib/queryClient';
 import { SocketProvider } from '../src/socket/SocketProvider';
 import { ToastProvider } from '../src/components/Toast';
+import { ConnectivityProvider } from '../src/components/ConnectivityProvider';
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import { AuthGate } from '../src/auth/AuthGate';
 import { CommandRunnerProvider } from '../src/components/CommandRunner';
@@ -39,14 +40,16 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ToastProvider>
-            <StatusBar style="light" />
-            <AuthGate>
-              <SocketProvider>
-                <CommandRunnerProvider>
-                  <AppStack />
-                </CommandRunnerProvider>
-              </SocketProvider>
-            </AuthGate>
+            <ConnectivityProvider>
+              <StatusBar style="light" />
+              <AuthGate>
+                <SocketProvider>
+                  <CommandRunnerProvider>
+                    <AppStack />
+                  </CommandRunnerProvider>
+                </SocketProvider>
+              </AuthGate>
+            </ConnectivityProvider>
           </ToastProvider>
         </AuthProvider>
       </QueryClientProvider>

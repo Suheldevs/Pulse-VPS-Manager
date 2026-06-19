@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCommands, useRunCommand } from '../../src/api/commands';
 import { CommandCard } from '../../src/components/CommandCard';
 import { CommandOutput } from '../../src/components/CommandOutput';
-import { EmptyState, ErrorState, Loading } from '../../src/components/States';
+import { EmptyState, ErrorState, ListSkeleton } from '../../src/components/States';
 import { useToast } from '../../src/components/Toast';
 import { useCommandRunner } from '../../src/components/CommandRunner';
 import { classifyCommand } from '../../src/lib/commandRisk';
@@ -63,7 +63,7 @@ export default function CommandsScreen() {
     }
   };
 
-  if (isLoading) return <Loading label="Loading commands…" />;
+  if (isLoading) return <ListSkeleton />;
   if (isError) return <ErrorState message={(error as Error).message} />;
   if (data && data.length === 0) {
     return <EmptyState icon="⌘" title="No command templates" hint="Seed defaults or create one." />;

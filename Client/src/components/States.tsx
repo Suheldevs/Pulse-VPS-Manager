@@ -1,7 +1,64 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Pressable, Text, View } from 'react-native';
 
 /** Shared full-screen loading / empty / error states for consistent UX. */
+
+/**
+ * A single pulsing placeholder block. Size/shape via Tailwind className
+ * (e.g. `h-4 w-1/3 rounded-full`). Uses the native-driven opacity loop so it
+ * stays cheap even with many blocks on screen.
+ */
+export function Skeleton({ className = '' }: { className?: string }) {
+  const opacity = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 1, duration: 650, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.5, duration: 650, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return <Animated.View style={{ opacity }} className={`rounded-md bg-border ${className}`} />;
+}
+
+/** Skeleton placeholder for a scrollable list of cards (servers, activity, etc.). */
+export function ListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <View className="flex-1 gap-3 bg-bg p-4">
+      {Array.from({ length: rows }).map((_, i) => (
+        <View key={i} className="gap-2 rounded-xl border border-border bg-surface p-4">
+          <View className="flex-row items-center justify-between">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </View>
+          <Skeleton className="h-3 w-2/3" />
+          <Skeleton className="h-3 w-1/4" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Skeleton placeholder for a detail screen (header card + stat row + panel). */
+export function DetailSkeleton() {
+  return (
+    <View className="flex-1 gap-4 bg-bg p-4">
+      <View className="gap-3 rounded-xl border border-border bg-surface p-4">
+        <Skeleton className="h-6 w-1/2" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/3" />
+      </View>
+      <View className="flex-row gap-3">
+        <Skeleton className="h-20 flex-1 rounded-xl" />
+        <Skeleton className="h-20 flex-1 rounded-xl" />
+        <Skeleton className="h-20 flex-1 rounded-xl" />
+      </View>
+      <Skeleton className="h-40 w-full rounded-xl" />
+    </View>
+  );
+}
 
 export function Loading({ label }: { label?: string }) {
   return (

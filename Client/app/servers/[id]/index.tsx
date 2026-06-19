@@ -11,6 +11,7 @@ import { MetricCard } from '../../../src/components/MetricCard';
 import { MetricChart } from '../../../src/components/MetricChart';
 import { StatusBadge } from '../../../src/components/StatusBadge';
 import { PasswordPrompt } from '../../../src/components/UnlockGate';
+import { Skeleton } from '../../../src/components/States';
 import { useToast } from '../../../src/components/Toast';
 import { useHasVpsPassword } from '../../../src/lib/vpsPasswords';
 
@@ -148,7 +149,16 @@ export default function ServerDetailScreen() {
       {needsUnlock ? (
         <PasswordPrompt serverId={serverId} name={server?.name ?? 'this server'} compact />
       ) : isLoading ? (
-        <ActivityIndicator color="#5e6ad2" />
+        <View className="gap-3">
+          <View className="flex-row gap-3">
+            <Skeleton className="h-20 flex-1 rounded-xl" />
+            <Skeleton className="h-20 flex-1 rounded-xl" />
+          </View>
+          <View className="flex-row gap-3">
+            <Skeleton className="h-20 flex-1 rounded-xl" />
+            <Skeleton className="h-20 flex-1 rounded-xl" />
+          </View>
+        </View>
       ) : isError ? (
         <Text className="text-danger">{(error as Error).message}</Text>
       ) : metrics ? (

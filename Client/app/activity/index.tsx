@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuditLog, useCommandHistory } from '../../src/api/activity';
-import { EmptyState, ErrorState, Loading } from '../../src/components/States';
+import { EmptyState, ErrorState, ListSkeleton } from '../../src/components/States';
 import type { AuditLogDTO, CommandHistoryDTO } from '../../src/types/contract';
 
 type Tab = 'audit' | 'history';
@@ -43,7 +43,7 @@ export default function ActivityScreen() {
 
 function AuditTab() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useAuditLog();
-  if (isLoading) return <Loading />;
+  if (isLoading) return <ListSkeleton />;
   if (isError) return <ErrorState message={(error as Error).message} onRetry={refetch} />;
   if (!data?.length) return <EmptyState icon="🧾" title="No audit entries yet" />;
 
@@ -70,7 +70,7 @@ function AuditTab() {
 
 function HistoryTab({ serverId }: { serverId?: number }) {
   const { data, isLoading, isError, error, refetch, isRefetching } = useCommandHistory(serverId);
-  if (isLoading) return <Loading />;
+  if (isLoading) return <ListSkeleton />;
   if (isError) return <ErrorState message={(error as Error).message} onRetry={refetch} />;
   if (!data?.length) return <EmptyState icon="⌘" title="No command history yet" />;
 

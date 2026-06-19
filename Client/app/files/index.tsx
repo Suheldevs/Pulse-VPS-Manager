@@ -13,6 +13,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useDirListing, useFileContent, useWriteFile } from '../../src/api/files';
 import { useToast } from '../../src/components/Toast';
 import { UnlockGate } from '../../src/components/UnlockGate';
+import { ListSkeleton, Skeleton } from '../../src/components/States';
 import type { FileEntryDTO } from '../../src/types/contract';
 
 export default function FilesScreen() {
@@ -79,9 +80,7 @@ function DirectoryBrowser({
       </View>
 
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#5e6ad2" />
-        </View>
+        <ListSkeleton rows={10} />
       ) : isError ? (
         <View className="flex-1 items-center justify-center gap-3 p-6">
           <Text className="text-center text-danger">{(error as Error).message}</Text>
@@ -203,8 +202,8 @@ function FileEditor({
       </View>
 
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#5e6ad2" />
+        <View className="flex-1 p-4">
+          <Skeleton className="h-full w-full rounded-lg" />
         </View>
       ) : isError ? (
         <View className="flex-1 items-center justify-center p-6">
